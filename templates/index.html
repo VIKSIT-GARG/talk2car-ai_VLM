@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLM Car v2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Barlow:wght@400;500;700;800&display=swap');
+:root{
+  --bg:#080c10;--surface:#0e1318;--card:#141b22;--border:#1e2a35;
+  --green:#00ffaa;--red:#ff4455;--yellow:#ffcc00;--blue:#4da6ff;--orange:#ff6633;
+  --text:#dde8f0;--muted:#5a7a90;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;
+  background-image:linear-gradient(rgba(0,255,170,.012) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,255,170,.012) 1px,transparent 1px);
+  background-size:40px 40px;min-height:100vh;}
+
+/* HEADER */
+header{display:flex;align-items:center;gap:1rem;padding:.8rem 1.5rem;
+  background:var(--surface);border-bottom:1px solid var(--border);}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:1rem;
+  color:var(--green);letter-spacing:.12em;}
+.logo span{color:var(--text);}
+.hbadge{font-family:'IBM Plex Mono',monospace;font-size:.58rem;padding:.2rem .5rem;
+  border:1px solid var(--border);color:var(--muted);letter-spacing:.08em;}
+.hbadge.on{border-color:var(--green);color:var(--green);}
+.hbadge.err{border-color:var(--red);color:var(--red);}
+.hright{margin-left:auto;display:flex;gap:.5rem;align-items:center;}
+
+/* LAYOUT */
+main{display:grid;grid-template-columns:1fr 1fr 340px;gap:.75rem;
+  padding:.75rem 1.25rem;max-width:1600px;margin:0 auto;}
+@media(max-width:1100px){main{grid-template-columns:1fr 1fr;}}
+@media(max-width:700px){main{grid-template-columns:1fr;}}
+.col{display:flex;flex-direction:column;gap:.75rem;}
+
+/* PANEL */
+.panel{background:var(--card);border:1px solid var(--border);}
+.ptitle{font-family:'IBM Plex Mono',monospace;font-size:.55rem;letter-spacing:.2em;
+  color:var(--green);padding:.5rem 1rem;border-bottom:1px solid var(--border);
+  text-transform:uppercase;display:flex;align-items:center;gap:.5rem;}
+.ptitle .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+.ptitle .dot.on{background:var(--green);}
+.ptitle .dot.err{background:var(--red);}
+.ptitle .dot.warn{background:var(--yellow);}
+
+/* MODE TABS */
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;
+  border-bottom:1px solid var(--border);}
+.mtab{padding:.7rem;text-align:center;cursor:pointer;font-family:'IBM Plex Mono',monospace;
+  font-size:.65rem;font-weight:700;letter-spacing:.08em;color:var(--muted);
+  border-right:1px solid var(--border);transition:all .15s;text-transform:uppercase;}
+.mtab:last-child{border-right:none;}
+.mtab:hover{color:var(--text);}
+.mtab.active.m1{color:var(--blue);border-bottom:2px solid var(--blue);}
+.mtab.active.m2{color:var(--yellow);border-bottom:2px solid var(--yellow);}
+.mtab.active.m3{color:var(--green);border-bottom:2px solid var(--green);}
+
+/* CAMERA */
+#cam{width:100%;aspect-ratio:4/3;background:#000;display:block;object-fit:cover;}
+.cam-wrap{position:relative;}
+.cam-pill{position:absolute;top:.5rem;left:.5rem;font-family:'IBM Plex Mono',monospace;
+  font-size:.55rem;padding:.2rem .5rem;background:rgba(0,0,0,.8);
+  border:1px solid var(--green);color:var(--green);}
+.cam-pill.warn{border-color:var(--yellow);color:var(--yellow);}
+
+/* STATUS BAR */
+.sbar{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;
+  border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.stag{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.18rem .55rem;
+  border:1px solid var(--border);}
+.stag.idle{color:var(--muted);}
+.stag.running{color:var(--green);border-color:var(--green);animation:blink 1s infinite;}
+.stag.waiting_img{color:var(--yellow);border-color:var(--yellow);}
+.stag.done{color:var(--blue);border-color:var(--blue);}
+.stag.error{color:var(--red);border-color:var(--red);}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.api-ctr{font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--muted);margin-left:auto;}
+
+/* IR INDICATORS */
+.ir-row{display:flex;gap:.5rem;padding:.6rem 1rem;border-bottom:1px solid var(--border);}
+.ir-box{flex:1;background:var(--surface);border:1px solid var(--border);
+  padding:.5rem;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:.65rem;}
+.ir-box .irlabel{color:var(--muted);font-size:.55rem;display:block;margin-bottom:.25rem;}
+.ir-box .irval{color:var(--muted);font-weight:700;}
+.ir-box.triggered{border-color:var(--red);background:rgba(255,68,85,.08);}
+.ir-box.triggered .irval{color:var(--red);}
+
+/* MANUAL CONTROLS */
+.mcontrol{padding:.75rem 1rem;}
+.dpad{display:grid;grid-template-columns:repeat(3,48px);
+  grid-template-rows:repeat(3,48px);gap:4px;margin-bottom:.6rem;}
+.db{background:var(--surface);border:1px solid var(--border);color:var(--text);
+  font-family:'IBM Plex Mono',monospace;font-size:.85rem;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.db:hover{border-color:var(--green);color:var(--green);}
+.db.stop{border-color:var(--red);color:var(--red);background:rgba(255,68,85,.08);}
+.spdrow{display:flex;align-items:center;gap:.5rem;font-size:.75rem;color:var(--muted);}
+input[type=range]{flex:1;accent-color:var(--green);}
+
+/* VLM INPUT */
+.vlminput{padding:.75rem 1rem;}
+textarea{width:100%;background:var(--surface);border:1px solid var(--border);
+  color:var(--text);font-family:'Barlow',sans-serif;font-size:.88rem;
+  padding:.6rem .8rem;resize:none;height:64px;outline:none;display:block;}
+textarea:focus{border-color:var(--green);}
+.btnrow{display:flex;gap:.5rem;margin-top:.5rem;}
+.btn{font-family:'IBM Plex Mono',monospace;font-size:.65rem;font-weight:700;
+  letter-spacing:.08em;padding:.45rem .9rem;border:none;cursor:pointer;text-transform:uppercase;}
+.btn-go{background:var(--green);color:#000;}
+.btn-go:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;}
+.btn-stop{background:var(--red);color:#fff;}
+.presets{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;}
+.preset{font-family:'IBM Plex Mono',monospace;font-size:.58rem;padding:.18rem .55rem;
+  border:1px solid var(--border);color:var(--muted);background:none;cursor:pointer;}
+.preset:hover{border-color:var(--green);color:var(--green);}
+
+/* STEP PLAN */
+.steps{padding:.6rem .75rem;max-height:200px;overflow-y:auto;}
+.step{display:flex;align-items:center;gap:.4rem;padding:.22rem 0;
+  border-bottom:1px solid rgba(30,42,53,.4);font-size:.75rem;}
+.step:last-child{border:none;}
+.step.active{background:rgba(0,255,170,.04);margin:0 -.75rem;padding-left:.75rem;}
+.step.done-s{opacity:.35;}
+.scmd{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:.72rem;min-width:18px;}
+.scmd.F{color:var(--green)} .scmd.B{color:var(--orange)}
+.scmd.L{color:var(--blue)}  .scmd.R{color:var(--yellow)} .scmd.S{color:var(--muted)}
+.smeta{color:var(--muted);font-size:.68rem;}
+.ssay{margin-left:auto;color:var(--text);font-size:.68rem;font-style:italic;}
+.swait{font-family:'IBM Plex Mono',monospace;font-size:.5rem;padding:.08rem .28rem;
+  border:1px solid var(--yellow);color:var(--yellow);}
+.schk{font-family:'IBM Plex Mono',monospace;font-size:.5rem;padding:.08rem .28rem;
+  border:1px solid var(--blue);color:var(--blue);}
+
+/* LOG */
+.logbox{padding:.5rem .75rem;font-family:'IBM Plex Mono',monospace;font-size:.58rem;
+  color:var(--muted);max-height:300px;overflow-y:auto;line-height:1.85;}
+.le{border-bottom:1px solid rgba(30,42,53,.3);padding:.08rem 0;}
+.le.err{color:var(--red);}  .le.ok{color:var(--green);}
+
+/* IR mode info */
+.ir-info{padding:.75rem 1rem;font-size:.8rem;color:var(--muted);line-height:1.7;}
+.ir-info strong{color:var(--yellow);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">VLM<span>CAR</span> <span style="font-size:.65rem;color:var(--muted)">v2</span></div>
+  <div id="h-esp" class="hbadge">ESP32</div>
+  <div id="h-cam" class="hbadge">CAM</div>
+  <div id="h-mode" class="hbadge">IDLE</div>
+  <div class="hright">
+    <button class="btn btn-stop" onclick="emergencyStop()">STOP</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- COL 1: Camera + mode switcher -->
+  <div class="col">
+    <div class="panel">
+      <div class="ptitle"><span class="dot" id="dot-cam"></span>camera</div>
+      <div class="cam-wrap">
+        <img id="cam" src="/video_feed" alt="feed">
+        <div class="cam-pill" id="cam-pill">LIVE</div>
+      </div>
+      <div class="sbar">
+        <div class="stag idle" id="status-tag">IDLE</div>
+        <div id="task-lbl" style="font-size:.75rem;color:var(--muted);font-style:italic;"></div>
+        <div class="api-ctr" id="api-ctr">API: 0</div>
+      </div>
+      <div class="ir-row">
+        <div class="ir-box" id="ir-left">
+          <span class="irlabel">IR LEFT</span>
+          <span class="irval">CLEAR</span>
+        </div>
+        <div class="ir-box" id="ir-right">
+          <span class="irlabel">IR RIGHT</span>
+          <span class="irval">CLEAR</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- mode tabs -->
+    <div class="panel">
+      <div class="modes">
+        <div class="mtab m1" id="tab-1" onclick="setMode(1)">MANUAL</div>
+        <div class="mtab m2" id="tab-2" onclick="setMode(2)">IR AUTO</div>
+        <div class="mtab m3" id="tab-3" onclick="setMode(3)">VLM</div>
+      </div>
+
+      <!-- Manual controls -->
+      <div id="panel-manual" class="mcontrol" style="display:none">
+        <div class="dpad">
+          <div></div>
+          <button class="db" onmousedown="mstart('F')" onmouseup="mstop()" ontouchstart="mstart('F')" ontouchend="mstop()">▲</button>
+          <div></div>
+          <button class="db" onmousedown="mstart('L')" onmouseup="mstop()" ontouchstart="mstart('L')" ontouchend="mstop()">◄</button>
+          <button class="db stop" onclick="manual('S',0,0)">■</button>
+          <button class="db" onmousedown="mstart('R')" onmouseup="mstop()" ontouchstart="mstart('R')" ontouchend="mstop()">►</button>
+          <div></div>
+          <button class="db" onmousedown="mstart('B')" onmouseup="mstop()" ontouchstart="mstart('B')" ontouchend="mstop()">▼</button>
+          <div></div>
+        </div>
+        <div class="spdrow">
+          <span>SPD</span>
+          <input type="range" id="mspd" min="60" max="220" value="150" oninput="document.getElementById('spdval').textContent=this.value">
+          <span id="spdval">150</span>
+        </div>
+      </div>
+
+      <!-- IR info -->
+      <div id="panel-ir" style="display:none">
+        <div class="ir-info">
+          <strong>IR AUTO MODE</strong><br>
+          Car drives autonomously using IR sensors.<br>
+          Obstacle left → turns right.<br>
+          Obstacle right → turns left.<br>
+          Both blocked → stops.<br><br>
+          No API calls used in this mode.
+        </div>
+      </div>
+
+      <!-- VLM input -->
+      <div id="panel-vlm" style="display:none">
+        <div class="vlminput">
+          <textarea id="task-inp" placeholder="Natural language task — e.g. go to the chair, move in a square, explore until deadend..."></textarea>
+          <div class="btnrow">
+            <button class="btn btn-go" id="btn-go" onclick="runVLM()">RUN</button>
+            <button class="btn btn-stop" onclick="stopVLM()">STOP</button>
+          </div>
+          <div class="presets">
+            <button class="preset" onclick="p('go to the nearest object')">→ object</button>
+            <button class="preset" onclick="p('move in a square')">square</button>
+            <button class="preset" onclick="p('move in a circle')">circle</button>
+            <button class="preset" onclick="p('go forward until deadend then turn around')">deadend</button>
+            <button class="preset" onclick="p('move in a square 3 times')">square ×3</button>
+            <button class="preset" onclick="p('explore the room avoiding obstacles')">explore</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COL 2: Step plan -->
+  <div class="col">
+    <div class="panel" style="flex:1;">
+      <div class="ptitle">execution plan</div>
+      <div class="steps" id="step-list">
+        <div style="color:var(--muted);font-size:.75rem;padding:.4rem 0;">No plan yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COL 3: Log -->
+  <div class="col">
+    <div class="panel" style="flex:1;">
+      <div class="ptitle">event log</div>
+      <div class="logbox" id="log-box"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let currentMode = 0;
+let holdInterval = null;
+let prevLogLen = 0;
+
+function p(t){ document.getElementById('task-inp').value = t; }
+
+async function setMode(m) {
+  await fetch('/api/set_mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m})});
+  currentMode = m;
+  [1,2,3].forEach(i=>{
+    document.getElementById('tab-'+i).classList.toggle('active', i===m);
+    document.getElementById('tab-'+i).classList.toggle('m'+i, i===m);
+  });
+  document.getElementById('panel-manual').style.display = m===1?'block':'none';
+  document.getElementById('panel-ir').style.display     = m===2?'block':'none';
+  document.getElementById('panel-vlm').style.display    = m===3?'block':'none';
+}
+
+async function manual(cmd, spd, dur) {
+  spd = spd || parseInt(document.getElementById('mspd').value);
+  dur = dur || 0;
+  await fetch('/api/manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd,spd,dur})});
+}
+
+function mstart(cmd) {
+  manual(cmd); 
+  holdInterval = setInterval(()=>manual(cmd), 300);
+}
+function mstop() {
+  clearInterval(holdInterval);
+  manual('S', 0, 0);
+}
+
+async function runVLM() {
+  const task = document.getElementById('task-inp').value.trim();
+  if (!task) return;
+  document.getElementById('btn-go').disabled = true;
+  await fetch('/api/run', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task})});
+}
+
+async function stopVLM() {
+  await fetch('/api/stop',{method:'POST'});
+  document.getElementById('btn-go').disabled = false;
+}
+
+async function emergencyStop() {
+  await fetch('/api/stop',{method:'POST'});
+  document.getElementById('btn-go').disabled = false;
+}
+
+function renderSteps(steps, idx) {
+  const el = document.getElementById('step-list');
+  if (!steps||!steps.length){ el.innerHTML='<div style="color:var(--muted);font-size:.75rem;padding:.4rem 0;">No plan yet.</div>'; return; }
+  el.innerHTML = steps.map((s,i)=>{
+    const cls = i<idx?'done-s':i===idx?'active':'';
+    const wait = s.ir_check?'<span class="swait">IR</span>':'';
+    const chk  = s.checkpoint?'<span class="schk">IMG</span>':'';
+    return `<div class="step ${cls}">
+      <span class="scmd ${s.cmd}">${s.cmd}</span>
+      <span class="smeta">${s.spd} ${s.dur}ms</span>
+      ${wait}${chk}
+      <span class="ssay">${s.say||''}</span>
+    </div>`;
+  }).join('');
+  const active = el.querySelector('.active');
+  if (active) active.scrollIntoView({block:'nearest'});
+}
+
+function renderLog(logs) {
+  if (logs.length === prevLogLen) return;
+  prevLogLen = logs.length;
+  const el = document.getElementById('log-box');
+  el.innerHTML = logs.slice(-120).map(l=>{
+    const cls = (l.includes('ERROR')||l.includes('FAIL'))?'err':(l.includes('DONE')||l.includes('OK')||l.includes('ACK'))?'ok':'';
+    return `<div class="le ${cls}">${l}</div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderIR(left, right) {
+  const lel = document.getElementById('ir-left');
+  const rel = document.getElementById('ir-right');
+  lel.classList.toggle('triggered', left);
+  rel.classList.toggle('triggered', right);
+  lel.querySelector('.irval').textContent = left  ? 'BLOCKED' : 'CLEAR';
+  rel.querySelector('.irval').textContent = right ? 'BLOCKED' : 'CLEAR';
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+
+    // header badges
+    document.getElementById('h-esp').className  = 'hbadge '+(s.esp32_ok?'on':'err');
+    document.getElementById('h-cam').className  = 'hbadge '+(s.last_frame!==undefined?'on':'');
+    document.getElementById('h-mode').textContent = ['IDLE','MANUAL','IR AUTO','VLM'][s.mode]||'?';
+    document.getElementById('h-mode').className = 'hbadge '+(s.mode>0?'on':'');
+
+    // status
+    const tag = document.getElementById('status-tag');
+    tag.textContent = s.status.toUpperCase().replace('_',' ');
+    tag.className = 'stag ' + s.status;
+
+    document.getElementById('task-lbl').textContent = s.task ? '→ '+s.task.slice(0,50) : '';
+    document.getElementById('api-ctr').textContent  = 'API: '+s.api_calls;
+    document.getElementById('dot-cam').className    = 'dot on';
+    document.getElementById('cam-pill').textContent = s.status==='waiting_img'?'CAPTURING...':'LIVE';
+    document.getElementById('cam-pill').className   = 'cam-pill'+(s.status==='waiting_img'?' warn':'');
+
+    // run btn
+    const busy = s.status==='running'||s.status==='waiting_img';
+    document.getElementById('btn-go').disabled = busy;
+
+    // IR
+    renderIR(s.ir_left, s.ir_right);
+
+    // steps + log
+    renderSteps(s.steps, s.step_idx);
+    renderLog(s.log);
+
+  } catch(e){ console.error(e); }
+}
+
+setInterval(poll, 800);
+poll();
+</script>
+</body>
+</html>
