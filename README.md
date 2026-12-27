@@ -33,7 +33,7 @@ VLM CAR v2 is a DIY robot car that combines an **ESP32**, an **Arduino Uno**, a 
 
 The control dashboard runs locally at `http://localhost:5000` and lets you switch between all three modes, adjust speed, and type VLM tasks.
 
-![Running Dashboard](images/running_dashboard.jpeg)
+![Running Dashboard](images/running%20dashboard.jpeg)
 ![Running Dashboard 2](images/running_dashboard_2.jpeg)
 
 ---
